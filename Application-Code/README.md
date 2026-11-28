@@ -40,20 +40,28 @@ To get ClipVault up and running locally, follow these steps:
 
 Make sure you have the following installed:
 
-- [Node.js](https://nodejs.org/) (v16 or higher)
+- [Node.js](https://nodejs.org/) (v18 or higher)
 - [MongoDB](https://www.mongodb.com/)
 
 ### Steps
 
-1.  **Clone the repository:**
+1.  **Install dependencies** from the application directory:
 
-    bash
+    ```bash
+    cd Application-Code
     npm install
-    1.  Open the ClipVault web application in your browser.
-2.  Enter the text or upload the file you want to share.
-3.  Configure the receiver limit and expiry time as needed.
-4.  Click the "Share" button.
-5.  A unique 4-digit code will be generated. Share this code with the intended recipient.
+    ```
+2.  **Configure environment variables** in `Application-Code/.env` (see below).
+3.  **Start the application:**
+
+    ```bash
+    npm start
+    ```
+4.  Open the ClipVault web application in your browser at `http://localhost:3000`.
+5.  Enter the text or upload the file you want to share.
+6.  Configure the receiver limit and expiry time as needed.
+7.  Click the "Share" button.
+8.  A unique 4-digit code will be generated. Share this code with the intended recipient.
 
 ### Receiving Files and Text
 
@@ -77,7 +85,7 @@ Make sure you have the following installed:
 
 ## Environment Variables
 
-Create a `.env` file in the root directory of the project. Add the following variables:
+Create `Application-Code/.env` for local development and add the following variables:
 
 
 PORT=3000

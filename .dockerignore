@@ -1,0 +1,13 @@
+**/.git
+**/node_modules
+**/.env
+**/.env.*
+Application-Code/coverage/
+Application-Code/dist/
+Application-Code/build/
+terraform/.terraform/
+terraform/*.tfstate*
+terraform/*.tfplan
+*.log
+trivyfs.txt
+trivyimage.txt

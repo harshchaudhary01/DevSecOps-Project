@@ -2,10 +2,11 @@ pipeline{
     agent any
     tools{
         jdk 'jdk'
-        nodejs 'node17'
+        nodejs 'node22'
     }
     environment {
-        SCANNER_HOME=tool 'sonar-scanner'
+        SCANNER_HOME = tool 'sonar-scanner'
+        IMAGE_REPOSITORY = 'harshchaudhary01/devsecops-project'
     }
     stages {
         stage('clean workspace'){
@@ -15,14 +16,16 @@ pipeline{
         }
         stage('Checkout from Git'){
             steps{
-                git branch: 'main', credentialsId: 'github-token', url: 'https://github.com/harshchaudhary01/DevSecOps-Project.git'
+                checkout scm
             }
         }
         stage("Sonarqube Analysis "){
             steps{
                 withSonarQubeEnv('SonarQube') {
-                    sh ''' $SCANNER_HOME/bin/sonar-scanner -Dsonar.projectName=starbucks \
-                    -Dsonar.projectKey=starbucks '''
+                    sh ''' $SCANNER_HOME/bin/sonar-scanner \
+                    -Dsonar.projectBaseDir=Application-Code \
+                    -Dsonar.projectName=ClipVault \
+                    -Dsonar.projectKey=ClipVault '''
                 }
             }
         }
@@ -35,7 +38,9 @@ pipeline{
         }
         stage('Install Dependencies') {
             steps {
-                sh "npm install"
+                dir('Application-Code') {
+                    sh 'npm ci'
+                }
             }
         }        
         stage('TRIVY FS SCAN') {
@@ -47,21 +52,26 @@ pipeline{
             steps{
                 script{
                    withDockerRegistry(credentialsId: 'docker', toolName: 'docker'){   
-                       sh "docker build -t starbucks ."
-                       sh "docker tag starbucks aseemakram19/starbucks:latest "
-                       sh "docker push aseemakram19/starbucks:latest "
+                       sh 'docker build -t "$IMAGE_REPOSITORY:$BUILD_NUMBER" -t "$IMAGE_REPOSITORY:latest" .'
+                       sh 'docker push "$IMAGE_REPOSITORY:$BUILD_NUMBER"'
+                       sh 'docker push "$IMAGE_REPOSITORY:latest"'
                     }
                 }
             }
         }
         stage("TRIVY"){
             steps{
-                sh "trivy image aseemakram19/starbucks:latest > trivyimage.txt" 
+                sh 'trivy image "$IMAGE_REPOSITORY:$BUILD_NUMBER" > trivyimage.txt'
             }
         }
         stage('App Deploy to Docker container'){
             steps{
-                sh 'docker run -d --name starbucks -p 3000:3000 aseemakram19/starbucks:latest'
+                sh '''
+                if docker container inspect clipvault >/dev/null 2>&1; then
+                    docker rm -f clipvault
+                fi
+                docker run -d --restart unless-stopped --name clipvault -p 3000:3000 "$IMAGE_REPOSITORY:$BUILD_NUMBER"
+                '''
             }
         }
 
@@ -75,16 +85,14 @@ pipeline{
             emailext (
                 subject: "Pipeline ${buildStatus}: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
                 body: """
-                    <p>This is a Jenkins starbucks CICD pipeline status.</p>
+                    <p>This is a Jenkins ClipVault CI/CD pipeline status.</p>
                     <p>Project: ${env.JOB_NAME}</p>
                     <p>Build Number: ${env.BUILD_NUMBER}</p>
                     <p>Build Status: ${buildStatus}</p>
                     <p>Started by: ${buildUser}</p>
                     <p>Build URL: <a href="${env.BUILD_URL}">${env.BUILD_URL}</a></p>
                 """,
-                to: 'mohdaseemakram19@gmail.com',
-                from: 'mohdaseemakram19@gmail.com',
-                replyTo: 'mohdaseemakram19@gmail.com',
+                to: '$DEFAULT_RECIPIENTS',
                 mimeType: 'text/html',
                 attachmentsPattern: 'trivyfs.txt,trivyimage.txt'
             )

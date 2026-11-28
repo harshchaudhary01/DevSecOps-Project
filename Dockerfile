@@ -1,20 +1,13 @@
-# Use Node.js Alpine base image
-FROM node:alpine
+FROM node:22-alpine
 
-# Create and set the working directory inside the container
 WORKDIR /app
 
-# Copy package.json and package-lock.json to the working directory
-COPY package.json package-lock.json /app/
+COPY Application-Code/package.json Application-Code/package-lock.json ./
+RUN npm ci --omit=dev
 
-# Install dependencies
-RUN npm install
+COPY Application-Code/ ./
 
-# Copy the entire codebase to the working directory
-COPY . /app/
+ENV NODE_ENV=production
+EXPOSE 3000
 
-# Expose the port your container app
-EXPOSE 3000    
-
-# Define the command to start your application (replace "start" with the actual command to start your app)
 CMD ["npm", "start"]
