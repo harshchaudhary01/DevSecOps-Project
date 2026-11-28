@@ -1,0 +1,59 @@
+# Environment variables and local configuration
+.env
+.env.*
+!.env.example
+!.env.sample
+
+# Node.js application
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.npm/
+.yarn/
+coverage/
+.nyc_output/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+crash.log
+crash.*.log
+terraform.tfplan
+*.plan
+
+# Secrets and credentials
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+.aws/
+.kube/
+kubeconfig
+
+# Build and generated output
+dist/
+build/
+out/
+tmp/
+temp/
+*.log
+
+# Operating-system files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# IDE and editor files
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.iml
+*.swp
+*.swo
