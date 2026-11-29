@@ -64,16 +64,27 @@ pipeline{
                 sh 'trivy image "$IMAGE_REPOSITORY:$BUILD_NUMBER" > trivyimage.txt'
             }
         }
-        stage('App Deploy to Docker container'){
-            steps{
-                sh '''
-                if docker container inspect clipvault >/dev/null 2>&1; then
-                    docker rm -f clipvault
-                fi
-                docker run -d --restart unless-stopped --name clipvault -p 3000:3000 "$IMAGE_REPOSITORY:$BUILD_NUMBER"
-                '''
+        stage('App Deploy to Docker container') {
+            steps {
+                withCredentials([
+                    string(
+                        credentialsId: 'mongodb-uri',
+                        variable: 'MONGODB_URI'
+                    )
+                ]) {
+                    sh '''
+                        docker rm -f clipvault || true
+
+                        docker run -d \
+                        --restart unless-stopped \
+                        --name clipvault \
+                        -p 3000:3000 \
+                        -e MONGODB_URI="$MONGODB_URI" \
+                        harshchaudhary01/devsecops-project:4
+                    '''
+                }
             }
-        }
+}
 
     }
     post {
