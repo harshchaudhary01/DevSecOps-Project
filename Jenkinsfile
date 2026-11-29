@@ -64,27 +64,35 @@ pipeline{
                 sh 'trivy image "$IMAGE_REPOSITORY:$BUILD_NUMBER" > trivyimage.txt'
             }
         }
-        stage('App Deploy to Docker container') {
+        stage('Deploy to EKS Cluster') {
             steps {
-                withCredentials([
-                    string(
-                        credentialsId: 'mongodb-uri',
-                        variable: 'MONGODB_URI'
-                    )
-                ]) {
+                dir('kubernetes') {
+                script {
                     sh '''
-                        docker rm -f clipvault || true
+                    echo "Verifying AWS credentials..."
+                    aws sts get-caller-identity
 
-                        docker run -d \
-                        --restart unless-stopped \
-                        --name clipvault \
-                        -p 3000:3000 \
-                        -e MONGODB_URI="$MONGODB_URI" \
-                        harshchaudhary01/devsecops-project:4
+                    echo "Configuring kubectl for EKS cluster..."
+                    aws eks update-kubeconfig --region ap-south-1 --name Cloudaseem
+
+                    echo "Verifying kubeconfig..."
+                    kubectl config view
+
+                    echo "Deploying application to EKS..."
+                    kubectl apply -f manifest.yml
+                    kubectl set image deployment/clipvault-deployment \
+                      clipvault-container="$IMAGE_REPOSITORY:$BUILD_NUMBER"
+                    kubectl rollout status deployment/clipvault-deployment
+                    
+                    echo "Verifying deployment..."
+                    kubectl get pods
+                    kubectl get svc
                     '''
                 }
             }
-}
+         }
+    
+       }
 
     }
     post {
