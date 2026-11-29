@@ -92,7 +92,9 @@ pipeline{
                     <p>Started by: ${buildUser}</p>
                     <p>Build URL: <a href="${env.BUILD_URL}">${env.BUILD_URL}</a></p>
                 """,
-                to: '$DEFAULT_RECIPIENTS',
+                to: 'harshcareer01@gmail.com',
+                from: 'harshcareer01@gmail.com',
+                replyTo: 'harshcareer01@gmail.com',
                 mimeType: 'text/html',
                 attachmentsPattern: 'trivyfs.txt,trivyimage.txt'
             )
