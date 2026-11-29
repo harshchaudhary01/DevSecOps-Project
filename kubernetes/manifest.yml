@@ -1,3 +1,4 @@
+
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -5,31 +6,84 @@ metadata:
   name: clipvault-deployment
 spec:
   replicas: 2
+
   strategy:
     type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+
   selector:
     matchLabels:
       app: clipvault
+
   template:
     metadata:
       labels:
         app: clipvault
+
     spec:
       containers:
-      - name: clipvault-container
-        image: harshchaudhary01/devsecops-project:latest
-        imagePullPolicy: Always
-        ports:
-        - containerPort: 3000
+        - name: clipvault-container
+          image: harshchaudhary01/devsecops-project:latest
+          imagePullPolicy: Always
+
+          ports:
+            - containerPort: 3000
+              protocol: TCP
+
+          # MongoDB connection configuration
+          env:
+            - name: MONGODB_URI
+              valueFrom:
+                secretKeyRef:
+                  name: clipvault-secret
+                  key: MONGODB_URI
+
+            - name: NODE_ENV
+              value: "production"
+
+          # Health checks
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 3000
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 3000
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+
 ---
 apiVersion: v1
 kind: Service
 metadata:
   name: clipvault-service
+
 spec:
   type: LoadBalancer
+
   selector:
     app: clipvault
+
   ports:
-  - port: 80
-    targetPort: 3000
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: 3000
