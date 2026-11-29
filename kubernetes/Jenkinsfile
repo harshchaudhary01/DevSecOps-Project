@@ -1,113 +1,79 @@
-pipeline{
+pipeline {
     agent any
-    tools{
-        jdk 'jdk-17'
-        nodejs 'node22'
-    }
+
     environment {
-        SCANNER_HOME = tool 'sonar-scanner'
-        IMAGE_REPOSITORY = 'harshchaudhary01/devsecops-project'
+        AWS_ACCESS_KEY_ID     = credentials('AWS_ACCESS_KEY_ID')
+        AWS_SECRET_ACCESS_KEY = credentials('AWS_SECRET_ACCESS_KEY')
     }
+
+    parameters {
+        string(name: 'action', defaultValue: 'apply', description: 'terraform action: apply or destroy')
+    }
+
     stages {
-        stage('clean workspace'){
-            steps{
-                cleanWs()
-            }
-        }
-        stage('Checkout from Git'){
-            steps{
-                checkout scm
-            }
-        }
-        stage("Sonarqube Analysis "){
-            steps{
-                withSonarQubeEnv('sonar-server') {
-                    sh ''' $SCANNER_HOME/bin/sonar-scanner \
-                    -Dsonar.projectBaseDir=Application-Code \
-                    -Dsonar.projectName=ClipVault \
-                    -Dsonar.projectKey=ClipVault '''
-                }
-            }
-        }
-        stage("quality gate"){
-           steps {
-                script {
-                    waitForQualityGate abortPipeline: false, credentialsId: 'Sonar-token' 
-                }
-            } 
-        }
-        stage('Install Dependencies') {
+        stage('Checkout from Git') {                        
             steps {
-                dir('Application-Code') {
-                    sh 'npm ci'
-                }
-            }
-        }
-        stage('OWASP FS SCAN') {
-            steps {
-                dependencyCheck additionalArguments: '--scan ./ --disableYarnAudit --disableNodeAudit', odcInstallation: 'DP'
-                dependencyCheckPublisher pattern: '**/dependency-check-report.xml'
-            }
-        }
-            stage('TRIVY FS SCAN') {
-            steps {
-                sh "trivy fs . > trivyfs.txt"
-            }
-        }
-        stage("Docker Build & Push"){
-            steps{
-                script{
-                   withDockerRegistry(credentialsId: 'docker', toolName: 'docker'){   
-                       sh 'docker build -t "$IMAGE_REPOSITORY:$BUILD_NUMBER" -t "$IMAGE_REPOSITORY:latest" .'
-                       sh 'docker push "$IMAGE_REPOSITORY:$BUILD_NUMBER"'
-                       sh 'docker push "$IMAGE_REPOSITORY:latest"'
-                    }
-                }
-            }
-        }
-        stage("TRIVY"){
-            steps{
-                sh 'trivy image "$IMAGE_REPOSITORY:$BUILD_NUMBER" > trivyimage.txt'
-            }
-        }
-        stage('Deploy to container'){
-            steps{
-                sh '''
-                if docker container inspect clipvault >/dev/null 2>&1; then
-                    docker rm -f clipvault
-                fi
-                docker run -d --restart unless-stopped --name clipvault -p 3000:3000 "$IMAGE_REPOSITORY:$BUILD_NUMBER"
-                '''
+                git branch: 'main', credentialsId: 'github-token', url: 'https://github.com/Aseemakram19/starbucks-kubernetes.git'
             }
         }
 
+        stage('terraform version') {
+            steps {
+                sh 'terraform --version'
+            }
+        }
+
+        stage('terraform init') {
+            steps {
+                dir('terraform') {
+                    sh '''
+                    terraform init \
+                    -backend-config="access_key=$AWS_ACCESS_KEY_ID" \
+                    -backend-config="secret_key=$AWS_SECRET_ACCESS_KEY"
+                    '''
+                }
+            }
+        }
+
+        stage('terraform validate') {
+            steps {
+                dir('terraform') {
+                    sh 'terraform validate'
+                }
+            }
+        }
+
+        stage('terraform plan') {
+            steps {
+                dir('terraform') {
+                    sh '''
+                    terraform plan \
+                    -var="access_key=$AWS_ACCESS_KEY_ID" \
+                    -var="secret_key=$AWS_SECRET_ACCESS_KEY"
+                    '''
+                }
+            }
+        }
+
+        stage('terraform apply/destroy') {
+            steps {
+                dir('terraform') {
+                    sh '''
+                    terraform ${action} --auto-approve \
+                    -var="access_key=$AWS_ACCESS_KEY_ID" \
+                    -var="secret_key=$AWS_SECRET_ACCESS_KEY"
+                    '''
+                }
+            }
+        }
     }
+
     post {
-    always {
-        script {
-            def buildStatus = currentBuild.currentResult
-            def buildUser = currentBuild.getBuildCauses('hudson.model.Cause$UserIdCause')[0]?.userId ?: 'Github User'
-            
-            emailext (
-                subject: "Pipeline ${buildStatus}: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
-                body: """
-                    <p>This is a Jenkins ClipVault CI/CD pipeline status.</p>
-                    <p>Project: ${env.JOB_NAME}</p>
-                    <p>Build Number: ${env.BUILD_NUMBER}</p>
-                    <p>Build Status: ${buildStatus}</p>
-                    <p>Started by: ${buildUser}</p>
-                    <p>Build URL: <a href="${env.BUILD_URL}">${env.BUILD_URL}</a></p>
-                """,
-                to: '$DEFAULT_RECIPIENTS',
-                mimeType: 'text/html',
-                attachmentsPattern: 'trivyfs.txt,trivyimage.txt'
-            )
-           }
-       }
-
+        success {
+            echo '✅ terraform execution completed successfully!'
+        }
+        failure {
+            echo '❌ terraform execution failed! Check the logs.'
+        }
     }
-
 }
-
-
-
