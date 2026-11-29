@@ -16,7 +16,7 @@ pipeline{
         }
         stage('Checkout from Git'){
             steps{
-                checkout scm
+                git branch: 'main', credentialsId: 'github-token', url: 'https://github.com/harshchaudhary01/DevSecOps-Project'
             }
         }
         stage("Sonarqube Analysis "){
